@@ -87,7 +87,7 @@ export default function ProPaywallModal({ open, featureName, onClose, onUnlocked
         </form>
 
         <div className="paywall-foot">
-          Tip: Connect Razorpay / Lemon Squeezy webhook to a Cloudflare Worker before public billing so keys are issued &amp; verified server-side.
+          Need a Pro Key (₹299/mo)? Message on WhatsApp or pay via UPI to get instant activation.
         </div>
       </div>
     </div>
