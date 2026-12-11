@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { activateProLicense, clearProLicense, getSavedLicense } from "../utils/licenseGate";
 
-const UPI_ID = "your-upi-id@okaxis"; // Replace with your UPI ID
-const WHATSAPP_NUM = "91XXXXXXXXXX"; // Replace with 91 + your 10-digit WhatsApp number
+const UPI_ID = "pdineshkumar295@okhdfcbank"; // Replace with your UPI ID
+const WHATSAPP_NUM = "917904226746"; // Replace with 91 + your 10-digit WhatsApp number
 
 export default function ProPaywallModal({ open, featureName, onClose, onUnlocked }) {
   const existing = getSavedLicense();
