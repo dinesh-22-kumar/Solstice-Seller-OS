@@ -23,8 +23,12 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [subTab, setSubTab] = useState("matrix"); // 'matrix' | 'claims'
+  const [subTab, setSubTab] = useState("matrix");
   const [copiedClaims, setCopiedClaims] = useState(false);
+
+  const [skuSearch, setSkuSearch] = useState("");
+  const [verdictFilter, setVerdictFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("profit_desc"); // 'profit_desc' | 'loss_first' | 'return_desc'
 
   const [skuCosts, setSkuCosts] = useState(() => {
     try {
@@ -58,8 +62,41 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
     return analyzeSettlementData(parsed, skuCosts, packingCost);
   }, [parsed, skuCosts, packingCost]);
 
+  const filteredSkus = useMemo(() => {
+    if (!analysis) return [];
+    let rows = [...analysis.skuRows];
+
+    if (verdictFilter !== "ALL") {
+      rows = rows.filter((r) => r.verdict === verdictFilter);
+    }
+
+    const q = skuSearch.trim().toLowerCase();
+    if (q) {
+      rows = rows.filter((r) => r.sku.toLowerCase().includes(q));
+    }
+
+    if (sortBy === "loss_first") {
+      rows.sort((a, b) => a.netProfit - b.netProfit);
+    } else if (sortBy === "return_desc") {
+      rows.sort((a, b) => b.returnRate - a.returnRate);
+    } else {
+      rows.sort((a, b) => b.netProfit - a.netProfit);
+    }
+    return rows;
+  }, [analysis, verdictFilter, skuSearch, sortBy]);
+
   const handleFile = async (file, seedDemoCosts = false) => {
     if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith(".pdf")) {
+      setError("That looks like a PDF shipping label! Switch to '01 // Label Slicer' for PDFs, or upload a .xlsx / .csv settlement sheet here.");
+      return;
+    }
+    if (!/\.(xlsx|xls|csv)$/i.test(lowerName)) {
+      setError("Unsupported file format. Please upload a .xlsx, .xls, or .csv marketplace payment sheet.");
+      return;
+    }
+
     setError("");
     setLoading(true);
     try {
@@ -69,6 +106,8 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
       }
       setParsed(data);
       setSubTab("matrix");
+      setVerdictFilter("ALL");
+      setSkuSearch("");
     } catch (err) {
       setError(err.message || "Could not parse settlement file.");
     } finally {
@@ -127,9 +166,6 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
       />
 
       {!analysis ? (
-        /* ==========================================
-           PROFIT & RTO UPLOAD WORKBENCH
-        ========================================== */
         <section className="hero-workbench">
           <div>
             <div className="eyebrow-row">
@@ -168,7 +204,6 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
             {error && <div className="err-strip">{error}</div>}
           </div>
 
-          {/* RIGHT SIDE: LEDGER X-RAY DROP BAY */}
           <div
             className={`slicer-stage ${dragging ? "dragging" : ""}`}
             onDragOver={(e) => {
@@ -240,11 +275,7 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
           </div>
         </section>
       ) : (
-        /* ==========================================
-           LIVE PROFIT & RTO DASHBOARD
-        ========================================== */
         <section className="results-flow">
-          {/* PERFORATED P&L MANIFEST TICKET */}
           <div className="manifest-ticket">
             <div className="ticket-top">
               <div>
@@ -310,7 +341,6 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
             </div>
           </div>
 
-          {/* INLINE CONTROLS & SUB-TAB BAR */}
           <div className="profit-toolbar">
             <div className="subtab-group">
               <button
@@ -349,11 +379,47 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
           )}
 
           {subTab === "matrix" ? (
-            /* TAB 1: SKU PROFIT MATRIX WITH LIVE INLINE COST EDITOR */
             <div className="desk-card">
               <div className="card-head">
                 <h3>SKU-Wise True Net Profit &amp; RTO Kill Switch</h3>
                 <span>Edit Buying Cost to recalculate live</span>
+              </div>
+
+              {/* INTERACTIVE FILTER & SEARCH BAR */}
+              <div className="interactive-filter-bar">
+                <input
+                  type="text"
+                  className="desk-search-input"
+                  placeholder="Search SKU code..."
+                  value={skuSearch}
+                  onChange={(e) => setSkuSearch(e.target.value)}
+                />
+
+                <div className="filter-pill-group">
+                  {["ALL", "STOP / LOSS", "WATCH", "SCALE"].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      className={`filter-pill ${verdictFilter === v ? "active" : ""} ${
+                        v === "STOP / LOSS" ? "danger" : ""
+                      }`}
+                      onClick={() => setVerdictFilter(v)}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  className="desk-sort-select"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  aria-label="Sort SKUs"
+                >
+                  <option value="profit_desc">Sort: Highest Profit</option>
+                  <option value="loss_first">Sort: Worst Loss First</option>
+                  <option value="return_desc">Sort: Highest Return %</option>
+                </select>
               </div>
 
               <div className="table-scroll">
@@ -371,66 +437,73 @@ export default function ProfitDesk({ proUnlocked, onProChange }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {analysis.skuRows.map((row) => {
-                      const costVal = skuCosts[row.sku] ?? "";
-                      const isLoss = row.verdict === "STOP / LOSS";
-                      const isWatch = row.verdict === "WATCH";
-                      return (
-                        <tr key={row.sku} className={isLoss ? "row-loss" : ""}>
-                          <td className="mono-bold">{row.sku}</td>
-                          <td>
-                            <input
-                              type="number"
-                              min="0"
-                              className="cost-inline-input"
-                              placeholder="₹0"
-                              value={costVal}
-                              onChange={(e) => updateSkuCost(row.sku, e.target.value)}
-                            />
-                          </td>
-                          <td className="mono-cell">
-                            <strong>{row.totalOrders}</strong>{" "}
-                            <span className="muted-split">
-                              ({row.delivered} / {row.rto} / {row.returns})
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`rate-pill ${
-                                row.returnRate >= 35 ? "high" : row.returnRate >= 20 ? "med" : "low"
-                              }`}
+                    {filteredSkus.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} style={{ textAlign: "center", padding: "24px", color: "var(--ink-soft)" }}>
+                          No SKUs match your current filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredSkus.map((row) => {
+                        const costVal = skuCosts[row.sku] ?? "";
+                        const isLoss = row.verdict === "STOP / LOSS";
+                        const isWatch = row.verdict === "WATCH";
+                        return (
+                          <tr key={row.sku} className={isLoss ? "row-loss" : ""}>
+                            <td className="mono-bold">{row.sku}</td>
+                            <td>
+                              <input
+                                type="number"
+                                min="0"
+                                className="cost-inline-input"
+                                placeholder="₹0"
+                                value={costVal}
+                                onChange={(e) => updateSkuCost(row.sku, e.target.value)}
+                              />
+                            </td>
+                            <td className="mono-cell">
+                              <strong>{row.totalOrders}</strong>{" "}
+                              <span className="muted-split">
+                                ({row.delivered} / {row.rto} / {row.returns})
+                              </span>
+                            </td>
+                            <td>
+                              <span
+                                className={`rate-pill ${
+                                  row.returnRate >= 35 ? "high" : row.returnRate >= 20 ? "med" : "low"
+                                }`}
+                              >
+                                {row.returnRate}%
+                              </span>
+                            </td>
+                            <td className="mono-cell">{formatINR(row.bankSettlement)}</td>
+                            <td className="mono-cell" style={{ color: "var(--solar-deep)" }}>
+                              {row.returnPenalty > 0 ? `-${formatINR(row.returnPenalty)}` : "₹0"}
+                            </td>
+                            <td
+                              className="mono-bold"
+                              style={{ color: row.netProfit >= 0 ? "var(--mint)" : "var(--solar-deep)" }}
                             >
-                              {row.returnRate}%
-                            </span>
-                          </td>
-                          <td className="mono-cell">{formatINR(row.bankSettlement)}</td>
-                          <td className="mono-cell" style={{ color: "var(--solar-deep)" }}>
-                            {row.returnPenalty > 0 ? `-${formatINR(row.returnPenalty)}` : "₹0"}
-                          </td>
-                          <td
-                            className="mono-bold"
-                            style={{ color: row.netProfit >= 0 ? "var(--mint)" : "var(--solar-deep)" }}
-                          >
-                            {formatINR(row.netProfit)}
-                          </td>
-                          <td>
-                            <span
-                              className={`verdict-stamp ${
-                                isLoss ? "loss" : isWatch ? "watch" : "scale"
-                              }`}
-                            >
-                              {row.verdict}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                              {formatINR(row.netProfit)}
+                            </td>
+                            <td>
+                              <span
+                                className={`verdict-stamp ${
+                                  isLoss ? "loss" : isWatch ? "watch" : "scale"
+                                }`}
+                              >
+                                {row.verdict}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
           ) : (
-            /* TAB 2: CLAIM RECOVERY TICKET LIST */
             <div className="desk-card">
               <div className="card-head">
                 <h3>Flagged Claim Recovery Orders ({analysis.claims.length})</h3>

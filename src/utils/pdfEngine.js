@@ -5,15 +5,91 @@ import { PLATFORMS, detectPlatformFromText, extractOrderMetadata } from "../plat
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-// Page dimensions in PDF points (72 pt = 1 inch)
 const THERMAL_4X6 = { width: 288, height: 432 };
 const A4_SHEET = { width: 595, height: 842 };
+
+export async function preFlightCheckPdfs(files, selectedPlatform = "auto") {
+  const findings = {
+    totalFiles: files.length,
+    totalPages: 0,
+    detectedPlatforms: [],
+    warnings: [],
+    blockingError: "",
+    suggestedPlatform: null,
+  };
+
+  const foundSet = new Set();
+
+  for (const file of files) {
+    try {
+      const rawBuffer = await file.arrayBuffer();
+      const masterBytes = new Uint8Array(rawBuffer);
+      const loadingTask = pdfjsLib.getDocument({ data: masterBytes.slice() });
+      const pdfJsDoc = await loadingTask.promise;
+      const numPages = pdfJsDoc.numPages;
+      findings.totalPages += numPages;
+
+      const firstPage = await pdfJsDoc.getPage(1);
+      const viewport = firstPage.getViewport({ scale: 1.0 });
+      const textContent = await firstPage.getTextContent();
+      const fullText = (textContent.items || []).map((it) => it.str || "").join(" ");
+
+      const isAlready4x6 =
+        (Math.abs(viewport.width - 288) < 28 && Math.abs(viewport.height - 432) < 28) ||
+        (Math.abs(viewport.width - 432) < 28 && Math.abs(viewport.height - 288) < 28);
+
+      if (isAlready4x6) {
+        findings.warnings.push(
+          `${file.name} already looks like a 4×6 thermal label — verify preview before re-slicing.`
+        );
+      }
+
+      if (fullText.trim().length < 25) {
+        findings.warnings.push(
+          `${file.name} has very little text (likely scanned image) — anchor auto-cut will use fallback ratio.`
+        );
+      }
+
+      const detected = detectPlatformFromText(fullText);
+      if (detected !== "unknown") {
+        foundSet.add(detected);
+      } else if (fullText.trim().length >= 25) {
+        findings.warnings.push(
+          `${file.name} does not match standard Meesho/Flipkart/Amazon/Shiprocket keywords — verify it is a shipping label.`
+        );
+      }
+    } catch (err) {
+      const msg = String(err?.message || "").toLowerCase();
+      if (msg.includes("password") || msg.includes("encrypt")) {
+        findings.blockingError = `${file.name} is password-protected. Unlock the PDF before uploading.`;
+      } else {
+        findings.blockingError = `${file.name} appears corrupted or unreadable as a PDF.`;
+      }
+      return findings;
+    }
+  }
+
+  findings.detectedPlatforms = Array.from(foundSet);
+
+  if (
+    selectedPlatform !== "auto" &&
+    findings.detectedPlatforms.length === 1 &&
+    findings.detectedPlatforms[0] !== selectedPlatform
+  ) {
+    const actual = findings.detectedPlatforms[0];
+    findings.suggestedPlatform = actual;
+    findings.warnings.unshift(
+      `You selected ${selectedPlatform.toUpperCase()}, but this PDF looks like ${actual.toUpperCase()}.`
+    );
+  }
+
+  return findings;
+}
 
 async function inspectSourceFile(file, selectedPlatform, onProgress) {
   const rawBuffer = await file.arrayBuffer();
   const masterBytes = new Uint8Array(rawBuffer);
 
-  // Always pass a sliced copy to pdf.js so the main buffer is never detached by the worker
   const loadingTask = pdfjsLib.getDocument({ data: masterBytes.slice() });
   const pdfJsDoc = await loadingTask.promise;
   const numPages = pdfJsDoc.numPages;
@@ -30,14 +106,13 @@ async function inspectSourceFile(file, selectedPlatform, onProgress) {
     const fullText = items.map((it) => it.str || "").join(" ");
 
     if (p === 1 && selectedPlatform === "auto") {
-      resolvedPlatform = detectPlatformFromText(fullText);
+      const guessed = detectPlatformFromText(fullText);
+      resolvedPlatform = guessed === "unknown" ? "meesho" : guessed;
     }
 
     const platformCfg = PLATFORMS[resolvedPlatform] || PLATFORMS.meesho;
     const meta = extractOrderMetadata(fullText, resolvedPlatform, p - 1);
 
-    // Find dynamic Y-cut anchor (e.g. "TAX INVOICE")
-    // In PDF coordinates, Y=0 is bottom-left; higher Y is toward the top of the page.
     let invoiceAnchorY = null;
     for (const item of items) {
       const str = (item.str || "").trim();
@@ -52,12 +127,12 @@ async function inspectSourceFile(file, selectedPlatform, onProgress) {
       }
     }
 
-    // Compute dynamic crop box
     const marginX = 24;
     const topY = viewport.height - 14;
-    let bottomY = invoiceAnchorY !== null
-      ? Math.min(viewport.height * 0.68, Math.max(viewport.height * 0.22, invoiceAnchorY + 28))
-      : viewport.height * (platformCfg.defaultBottomRatio || 0.46);
+    let bottomY =
+      invoiceAnchorY !== null
+        ? Math.min(viewport.height * 0.68, Math.max(viewport.height * 0.22, invoiceAnchorY + 28))
+        : viewport.height * (platformCfg.defaultBottomRatio || 0.46);
 
     if (topY - bottomY < 160) {
       bottomY = viewport.height * 0.44;
@@ -99,7 +174,6 @@ function drawPickListPage(outDoc, skuSummary, courierSummary, totalLabels, layou
   const pad = isThermal ? 16 : 36;
   const headerH = isThermal ? 48 : 66;
 
-  // Dark slate header bar
   page.drawRectangle({
     x: 0,
     y: dims.height - headerH,
@@ -125,7 +199,6 @@ function drawPickListPage(outDoc, skuSummary, courierSummary, totalLabels, layou
     color: rgb(0.85, 0.88, 0.94),
   });
 
-  // Table header
   let cursorY = dims.height - headerH - (isThermal ? 20 : 28);
   const colSku = pad;
   const colSize = isThermal ? dims.width - 102 : dims.width - 190;
@@ -172,7 +245,6 @@ function drawPickListPage(outDoc, skuSummary, courierSummary, totalLabels, layou
     cursorY -= rowStep;
   });
 
-  // Courier Breakdown Footer Box
   const boxH = isThermal ? 72 : 98;
   page.drawRectangle({
     x: pad,
@@ -237,8 +309,8 @@ async function renderPreviewThumbnails(pdfBytes, maxCount = 6) {
 export async function processShippingLabels(files, options, onProgress) {
   const {
     platform = "auto",
-    layoutMode = "thermal", // 'thermal' | 'a4_4up'
-    sortMode = "courier_sku", // 'courier_sku' | 'sku_only' | 'original'
+    layoutMode = "thermal",
+    sortMode = "courier_sku",
     includePickList = true,
   } = options;
 
@@ -264,22 +336,22 @@ export async function processShippingLabels(files, options, onProgress) {
     throw new Error("No valid shipping labels found in the uploaded PDF(s).");
   }
 
-  // Sort orders for zero-error packing
   if (sortMode === "courier_sku") {
-    allOrders.sort((a, b) =>
-      a.courier.localeCompare(b.courier) ||
-      a.sku.localeCompare(b.sku) ||
-      b.qty - a.qty
+    allOrders.sort(
+      (a, b) =>
+        a.courier.localeCompare(b.courier) ||
+        a.sku.localeCompare(b.sku) ||
+        b.qty - a.qty
     );
   } else if (sortMode === "sku_only") {
-    allOrders.sort((a, b) =>
-      a.sku.localeCompare(b.sku) ||
-      a.courier.localeCompare(b.courier) ||
-      b.qty - a.qty
+    allOrders.sort(
+      (a, b) =>
+        a.sku.localeCompare(b.sku) ||
+        a.courier.localeCompare(b.courier) ||
+        b.qty - a.qty
     );
   }
 
-  // Aggregate SKU Pick-List & Courier Breakdown
   const skuMap = new Map();
   const courierMap = new Map();
   let codCount = 0;
@@ -307,7 +379,6 @@ export async function processShippingLabels(files, options, onProgress) {
     .map(([courier, count]) => ({ courier, count }))
     .sort((a, b) => b.count - a.count);
 
-  // Build final cropped + sorted PDF
   if (onProgress) onProgress("Slicing invoices & compiling print-ready PDF...");
   const outDoc = await PDFDocument.create();
   const font = await outDoc.embedFont(StandardFonts.Helvetica);
@@ -323,7 +394,7 @@ export async function processShippingLabels(files, options, onProgress) {
       const embedded = await outDoc.embedPage(srcPage, ord.cropBox);
 
       const pad = 8;
-      const targetW = THERMAL_4X6.width; // 4 inch (288pt)
+      const targetW = THERMAL_4X6.width;
       const scale = (targetW - pad * 2) / embedded.width;
       const drawW = embedded.width * scale;
       const drawH = embedded.height * scale;
@@ -338,7 +409,6 @@ export async function processShippingLabels(files, options, onProgress) {
       });
     }
   } else {
-    // 4-per-A4 Sheet (2x2 Grid for regular laser/inkjet printers)
     const pad = 14;
     const cellW = (A4_SHEET.width - pad * 3) / 2;
     const cellH = (A4_SHEET.height - pad * 3) / 2;

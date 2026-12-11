@@ -1,11 +1,12 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import "./App.css";
 import { PLATFORMS } from "./platforms/adapters";
-import { processShippingLabels } from "./utils/pdfEngine";
+import { processShippingLabels, preFlightCheckPdfs } from "./utils/pdfEngine";
 import { generateSampleLabelPdf } from "./utils/sampleGenerator";
 import { isProUnlocked } from "./utils/licenseGate";
 import ProfitDesk from "./components/ProfitDesk";
 import ProPaywallModal from "./components/ProPaywallModal";
+import GuideModal from "./components/GuideModal";
 
 function SolsticeSunMark({ size = 34 }) {
   return (
@@ -26,20 +27,52 @@ export default function App() {
   const [includePickList, setIncludePickList] = useState(true);
 
   const [files, setFiles] = useState([]);
+  const [preFlight, setPreFlight] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [packedSkus, setPackedSkus] = useState({});
+  const [pickSearch, setPickSearch] = useState("");
   const [zoomImg, setZoomImg] = useState(null);
+  const [toast, setToast] = useState("");
 
   const [proUnlocked, setProUnlocked] = useState(() => isProUnlocked());
   const [licenseModalOpen, setLicenseModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const fileInputRef = useRef(null);
 
-  const addPdfFiles = (incomingList) => {
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast((cur) => (cur === msg ? "" : cur)), 2600);
+  };
+
+  useEffect(() => {
+    if (!zoomImg) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setZoomImg(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomImg]);
+
+  const runPreFlight = async (fileList, targetPlatform = platform) => {
+    if (!fileList.length) {
+      setPreFlight(null);
+      return;
+    }
+    const report = await preFlightCheckPdfs(fileList, targetPlatform);
+    setPreFlight(report);
+    if (report.blockingError) {
+      setError(report.blockingError);
+    } else {
+      setError("");
+    }
+  };
+
+  const addPdfFiles = async (incomingList) => {
     const pdfs = Array.from(incomingList || []).filter(
       (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")
     );
@@ -48,7 +81,22 @@ export default function App() {
       return;
     }
     setError("");
-    setFiles((prev) => [...prev, ...pdfs]);
+    const nextFiles = [...files, ...pdfs];
+    setFiles(nextFiles);
+    await runPreFlight(nextFiles, platform);
+  };
+
+  const handleRemoveFile = async (idx) => {
+    const nextFiles = files.filter((_, i) => i !== idx);
+    setFiles(nextFiles);
+    await runPreFlight(nextFiles, platform);
+  };
+
+  const handlePlatformSelect = async (nextPlat) => {
+    setPlatform(nextPlat);
+    if (files.length) {
+      await runPreFlight(files, nextPlat);
+    }
   };
 
   const handleDrop = (e) => {
@@ -61,6 +109,10 @@ export default function App() {
     const list = overrideFiles || files;
     if (!list.length) {
       setError("Add a shipping label PDF first, or click 'Run 12-Order Live Demo'.");
+      return;
+    }
+    if (preFlight?.blockingError && !overrideFiles) {
+      setError(preFlight.blockingError);
       return;
     }
     setError("");
@@ -79,7 +131,9 @@ export default function App() {
         (msg) => setStatusMsg(msg)
       );
       setPackedSkus({});
+      setPickSearch("");
       setResult(output);
+      showToast(`Compiled ${output.totalOrders} labels in ${output.elapsedMs}ms`);
     } catch (err) {
       setError(err.message || "Could not process shipping label PDF.");
     } finally {
@@ -89,7 +143,9 @@ export default function App() {
   };
 
   const handleRunDemo = async () => {
+    setActiveModule("dispatch");
     setError("");
+    setPreFlight(null);
     setProcessing(true);
     setStatusMsg("Generating messy 12-order A4 export...");
     try {
@@ -107,20 +163,50 @@ export default function App() {
     setPackedSkus((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleToggleAllPacked = () => {
+    if (!result) return;
+    const allDone = result.skuSummary.every((r) => packedSkus[`${r.sku}-${r.size}`]);
+    if (allDone) {
+      setPackedSkus({});
+      showToast("Pick-list reset");
+    } else {
+      const next = {};
+      result.skuSummary.forEach((r) => {
+        next[`${r.sku}-${r.size}`] = true;
+      });
+      setPackedSkus(next);
+      showToast("All SKUs marked packed!");
+    }
+  };
+
   const resetDesk = () => {
     if (result?.downloadUrl) URL.revokeObjectURL(result.downloadUrl);
     setResult(null);
     setFiles([]);
+    setPreFlight(null);
     setPackedSkus({});
+    setPickSearch("");
     setError("");
   };
 
   const packedCount = result
     ? result.skuSummary.filter((r) => packedSkus[`${r.sku}-${r.size}`]).length
     : 0;
+  const packPct = result?.skuSummary?.length
+    ? Math.round((packedCount / result.skuSummary.length) * 100)
+    : 0;
+
+  const visiblePickRows = result
+    ? result.skuSummary.filter((r) =>
+        `${r.sku} ${r.size}`.toLowerCase().includes(pickSearch.trim().toLowerCase())
+      )
+    : [];
 
   return (
     <div className="desk-wrap">
+      {/* FLOATING TOAST FEEDBACK */}
+      {toast && <div className="solstice-toast">{toast}</div>}
+
       {/* FULLSCREEN LABEL ZOOM LIGHTBOX */}
       {zoomImg && (
         <div className="zoom-backdrop" onClick={() => setZoomImg(null)}>
@@ -128,12 +214,23 @@ export default function App() {
         </div>
       )}
 
+      {/* INTERACTIVE GUIDE MODAL */}
+      <GuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onStartLabelDemo={handleRunDemo}
+        onSwitchToProfit={() => setActiveModule("profit")}
+      />
+
       {/* PRO LICENSE KEY MODAL */}
       <ProPaywallModal
         open={licenseModalOpen}
         featureName="CA Exports & Claim CSVs"
         onClose={() => setLicenseModalOpen(false)}
-        onUnlocked={(lic) => setProUnlocked(Boolean(lic))}
+        onUnlocked={(lic) => {
+          setProUnlocked(Boolean(lic));
+          showToast(lic ? "SOLSTICE Pro unlocked!" : "Pro key locked");
+        }}
       />
 
       {/* EDITORIAL MASTHEAD */}
@@ -141,7 +238,7 @@ export default function App() {
         <div className="brand-mark">
           <SolsticeSunMark size={36} />
           <span className="brand-word">SOLSTICE</span>
-          <span className="brand-tag">DISPATCH DESK v1.0</span>
+          <span className="brand-tag">DISPATCH DESK v1.1</span>
         </div>
 
         <nav className="mode-switch" aria-label="Workspace modules">
@@ -161,9 +258,19 @@ export default function App() {
           </button>
         </nav>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="masthead-right-tools">
+          <button
+            type="button"
+            className="guide-trigger-btn"
+            onClick={() => setGuideOpen(true)}
+            title="Open SOLSTICE Step-by-Step Guide"
+          >
+            <span className="guide-dot">?</span>
+            <span>GUIDE</span>
+          </button>
+
           <div className="privacy-stamp" title="All PDF & Excel processing stays strictly on your device">
-            <span>OFFLINE ENGINE</span>
+            <span>OFFLINE</span>
             <span className="stamp-sep" />
             <span className="stamp-muted">0% UPLOAD</span>
           </div>
@@ -190,14 +297,14 @@ export default function App() {
         accept="application/pdf,.pdf"
         multiple
         hidden
-        onChange={(e) => addPdfFiles(e.target.files)}
+        onChange={(e) => {
+          addPdfFiles(e.target.files);
+          e.target.value = "";
+        }}
       />
 
       {activeModule === "dispatch" ? (
         !result ? (
-          /* ==========================================
-             FULL-WIDTH KINETIC HERO WORKBENCH
-          ========================================== */
           <section className="hero-workbench">
             <div>
               <div className="eyebrow-row">
@@ -221,7 +328,7 @@ export default function App() {
                     key={p.id}
                     type="button"
                     className={`plat-chip ${platform === p.id ? "selected" : ""}`}
-                    onClick={() => setPlatform(p.id)}
+                    onClick={() => handlePlatformSelect(p.id)}
                     disabled={processing}
                   >
                     <span>{p.name}</span>
@@ -235,7 +342,7 @@ export default function App() {
                   type="button"
                   className="tactile-btn primary"
                   onClick={() => (files.length ? runProcessor() : fileInputRef.current?.click())}
-                  disabled={processing}
+                  disabled={processing || Boolean(preFlight?.blockingError)}
                 >
                   {processing
                     ? statusMsg || "Slicing Labels..."
@@ -261,7 +368,7 @@ export default function App() {
                       {f.name} ({Math.max(1, Math.round(f.size / 1024))} KB)
                       <button
                         type="button"
-                        onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => handleRemoveFile(idx)}
                         title="Remove file"
                       >
                         &times;
@@ -271,10 +378,50 @@ export default function App() {
                 </div>
               )}
 
+              {/* PRE-FLIGHT PDF STATUS CARD */}
+              {preFlight && !preFlight.blockingError && (
+                <div className={`preflight-card ${preFlight.warnings.length ? "warn" : "ok"}`}>
+                  <div className="preflight-head">
+                    <span>
+                      {preFlight.warnings.length ? "⚠ PRE-FLIGHT CHECK" : "✓ PRE-FLIGHT PASSED"} &bull;{" "}
+                      {preFlight.totalPages} PAGE(S) SCANNED
+                    </span>
+                    {preFlight.detectedPlatforms.length > 0 && (
+                      <strong>{preFlight.detectedPlatforms.map((p) => p.toUpperCase()).join(" + ")}</strong>
+                    )}
+                  </div>
+
+                  {preFlight.warnings.length === 0 ? (
+                    <div className="preflight-msg">
+                      Valid shipping label structure detected. Click <strong>Compile</strong> to slice cleanly.
+                    </div>
+                  ) : (
+                    <div className="preflight-warn-list">
+                      {preFlight.warnings.map((w, i) => (
+                        <div key={i}>• {w}</div>
+                      ))}
+                      {preFlight.suggestedPlatform && (
+                        <div style={{ marginTop: 8 }}>
+                          <button
+                            type="button"
+                            className="mini-desk-btn primary"
+                            onClick={() => {
+                              handlePlatformSelect(preFlight.suggestedPlatform);
+                              showToast(`Switched to ${PLATFORMS[preFlight.suggestedPlatform]?.name}`);
+                            }}
+                          >
+                            Switch to {PLATFORMS[preFlight.suggestedPlatform]?.name}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {error && <div className="err-strip">{error}</div>}
             </div>
 
-            {/* RIGHT SIDE: ANIMATED LASER-SLICER DROP BAY */}
             <div
               className={`slicer-stage ${dragging ? "dragging" : ""}`}
               onDragOver={(e) => {
@@ -296,7 +443,6 @@ export default function App() {
               </div>
 
               <div className="live-slicer-rig">
-                {/* Raw A4 Sheet Being Sliced Live */}
                 <div className="mock-a4">
                   <div className="mock-label-top">
                     <div className="mock-hdr">
@@ -320,7 +466,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Output Sorted Thermal Stickers */}
                 <div className="mock-thermal-stack">
                   <div className="thermal-card">
                     <strong>PAGE 0 // PICK-LIST</strong>
@@ -345,11 +490,7 @@ export default function App() {
             </div>
           </section>
         ) : (
-          /* ==========================================
-             RESULTS DESK: PERFORATED TICKET + CHECKLIST
-          ========================================== */
           <section className="results-flow">
-            {/* PERFORATED DISPATCH MANIFEST TICKET */}
             <div className="manifest-ticket">
               <div className="ticket-top">
                 <div>
@@ -398,15 +539,39 @@ export default function App() {
               </div>
             </div>
 
-            {/* BENTO SPLIT: INTERACTIVE PACKER CLIPBOARD + COURIERS */}
             <div className="bento-desk">
               <div className="desk-card">
                 <div className="card-head">
                   <h3>Interactive Warehouse Pick-List</h3>
-                  <span>Click any row to mark packed</span>
+                  <button type="button" className="mini-desk-btn" onClick={handleToggleAllPacked}>
+                    {packPct === 100 ? "Reset Ticks" : "Mark All Packed"}
+                  </button>
                 </div>
+
+                {/* LIVE PACKING PROGRESS BAR */}
+                <div className="pack-progress-wrap">
+                  <div className="pack-progress-meta">
+                    <span>{packPct === 100 ? "✓ BATCH READY FOR HANDOVER" : `PACKING PROGRESS (${packedCount}/${result.skuSummary.length})`}</span>
+                    <strong>{packPct}%</strong>
+                  </div>
+                  <div className="pack-progress-track">
+                    <div className="pack-progress-fill" style={{ width: `${packPct}%` }} />
+                  </div>
+                </div>
+
+                {result.skuSummary.length > 4 && (
+                  <input
+                    type="text"
+                    className="desk-search-input"
+                    style={{ width: "100%", marginBottom: 12 }}
+                    placeholder="Quick find SKU or size..."
+                    value={pickSearch}
+                    onChange={(e) => setPickSearch(e.target.value)}
+                  />
+                )}
+
                 <div className="pick-list">
-                  {result.skuSummary.map((row) => {
+                  {visiblePickRows.map((row) => {
                     const key = `${row.sku}-${row.size}`;
                     const isPacked = Boolean(packedSkus[key]);
                     return (
@@ -458,7 +623,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* PRINT PREVIEW CONVEYOR */}
             <div className="desk-card">
               <div className="card-head">
                 <h3>Cropped Output Preview (First {result.previews.length} Pages)</h3>
@@ -487,11 +651,9 @@ export default function App() {
           </section>
         )
       ) : (
-        /* PHASE 2: PROFIT & RTO DESK */
         <ProfitDesk proUnlocked={proUnlocked} onProChange={setProUnlocked} />
       )}
 
-      {/* FLOATING BOTTOM HARDWARE COMMAND DOCK */}
       {activeModule === "dispatch" && (
         <div className="floating-dock-wrap">
           <div className="command-dock">

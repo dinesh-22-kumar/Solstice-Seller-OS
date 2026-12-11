@@ -1,13 +1,38 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { activateProLicense, clearProLicense, getSavedLicense } from "../utils/licenseGate";
+
+const UPI_ID = "your-upi-id@okaxis"; // Replace with your UPI ID
+const WHATSAPP_NUM = "91XXXXXXXXXX"; // Replace with 91 + your 10-digit WhatsApp number
 
 export default function ProPaywallModal({ open, featureName, onClose, onUnlocked }) {
   const existing = getSavedLicense();
   const [keyInput, setKeyInput] = useState(existing?.key || "");
   const [emailInput, setEmailInput] = useState(existing?.email || "");
   const [error, setError] = useState("");
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
+
+  const whatsappHref = `https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(
+    "Hi, I want SOLSTICE Pro (₹299/mo). Sharing my UPI payment reference for instant key activation."
+  )}`;
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(UPI_ID);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 1800);
+    } catch {}
+  };
 
   const handleUnlock = (e) => {
     e.preventDefault();
@@ -86,8 +111,22 @@ export default function ProPaywallModal({ open, featureName, onClose, onUnlocked
           </div>
         </form>
 
-        <div className="paywall-foot">
-          Need a Pro Key (₹299/mo)? Message on WhatsApp or pay via UPI to get instant activation.
+        <div className="paywall-foot paywall-activation-box">
+          <span>Need a Pro Key (₹299/mo)? Pay via UPI &amp; message on WhatsApp for instant activation.</span>
+          <div className="paywall-quick-btns">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              className="mini-desk-btn primary"
+              style={{ textDecoration: "none" }}
+            >
+              WhatsApp for Pro Key →
+            </a>
+            <button type="button" className="mini-desk-btn" onClick={handleCopyUpi}>
+              {copiedUpi ? "✓ UPI Copied" : `Copy UPI: ${UPI_ID}`}
+            </button>
+          </div>
         </div>
       </div>
     </div>

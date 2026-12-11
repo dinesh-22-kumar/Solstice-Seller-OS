@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOLSTICE — LinkedIn 5-Slide Carousel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F6F1E7;
+      --card: #FFFDF8;
+      --ink: #141417;
+      --muted: #55524C;
+      --orange: #FF4D1C;
+      --teal: #2DD4BF;
+      --teal-dark: #0F766E;
+      --red-soft: #FFE4DE;
+      --teal-soft: #D9FBF4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      background: #1E1E22;
+      font-family: 'Space Grotesk', sans-serif;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 40px;
+      padding: 40px 0;
+    }
+
+    .slide {
+      width: 1080px;
+      height: 1350px;
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(20, 20, 23, 0.1) 1.5px, transparent 1.5px);
+      background-size: 24px 24px;
+      padding: 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      border: 4px solid var(--ink);
+    }
+
+    /* Top Header */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 24px;
+      border-bottom: 3px solid var(--ink);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand-name {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 2.5px solid var(--ink);
+      background: var(--card);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .pill.dark {
+      background: var(--ink);
+      color: var(--card);
+    }
+
+    .pill.orange {
+      background: var(--orange);
+      color: #FFFFFF;
+    }
+
+    .pill.teal {
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      border-color: var(--teal-dark);
+    }
+
+    /* Typography */
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--orange);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 86px;
+      line-height: 1.02;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 28px;
+    }
+
+    h2 {
+      font-size: 66px;
+      line-height: 1.06;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin-bottom: 24px;
+    }
+
+    .highlight {
+      display: inline-block;
+      background: var(--orange);
+      color: #FFFFFF;
+      padding: 2px 20px 8px;
+      border-radius: 14px;
+      transform: rotate(-1.2deg);
+    }
+
+    .lead {
+      font-size: 28px;
+      line-height: 1.42;
+      color: var(--muted);
+      max-width: 900px;
+    }
+
+    /* Cards & Neo-Brutalist Surfaces */
+    .card {
+      background: var(--card);
+      border: 3px solid var(--ink);
+      border-radius: 22px;
+      padding: 32px;
+      box-shadow: 8px 8px 0 var(--ink);
+    }
+
+    .card-sm {
+      background: var(--card);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 24px 28px;
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Slide 1 Mockup */
+    .barcode {
+      height: 58px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--ink) 0px,
+        var(--ink) 6px,
+        transparent 6px,
+        transparent 11px,
+        var(--ink) 11px,
+        var(--ink) 14px,
+        transparent 14px,
+        transparent 21px
+      );
+      margin: 18px 0;
+    }
+
+    .cut-line {
+      border-top: 3px dashed var(--orange);
+      margin: 18px 0;
+      position: relative;
+    }
+
+    .cut-tag {
+      position: absolute;
+      right: 0;
+      top: -15px;
+      background: var(--orange);
+      color: #FFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+    }
+
+    /* Metrics & Tables */
+    .kpi-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .kpi-val {
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .row-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+    }
+
+    .num-badge {
+      flex-shrink: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--ink);
+      color: var(--card);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .row-title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .row-desc {
+      font-size: 21px;
+      line-height: 1.38;
+      color: var(--muted);
+    }
+
+    .sku-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 17px;
+    }
+
+    .sku-table th {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 2.5px solid var(--ink);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .sku-table td {
+      padding: 16px 10px;
+      border-bottom: 1.5px solid rgba(20, 20, 23, 0.15);
+      font-weight: 700;
+    }
+
+    .badge-scale {
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      border: 2px solid var(--teal-dark);
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .badge-stop {
+      background: var(--red-soft);
+      color: #B91C1C;
+      border: 2px solid #B91C1C;
+      padding: 4px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .tech-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .tech-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 12px 20px;
+      border-radius: 12px;
+      border: 2.5px solid var(--ink);
+      background: var(--card);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .url-box {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      background: var(--ink);
+      color: var(--teal);
+      padding: 24px 28px;
+      border-radius: 16px;
+      text-align: center;
+      letter-spacing: -0.01em;
+    }
+
+    /* Footer */
+    .foot-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 22px;
+      border-top: 3px solid var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    @page {
+      size: 1080px 1350px;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+        gap: 0;
+      }
+      .slide {
+        border: none;
+        break-after: page;
+        page-break-after: always;
+      }
+      .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= SLIDE 1: HOOK ================= -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand">
+        <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="#141417" />
+          <circle cx="32" cy="30" r="13" fill="#FF4D1C" />
+          <line x1="10" y1="42" x2="54" y2="42" stroke="#FFFDF8" stroke-width="3.5" stroke-linecap="round" />
+          <line x1="18" y1="50" x2="46" y2="50" stroke="#2DD4BF" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">SOLSTICE</span>
+        <span class="pill dark">DISPATCH DESK V1.0</span>
+      </div>
+      <span class="pill">01 / 05</span>
+    </div>
+
+    <div>
+      <div class="eyebrow">BUILT FOR INDIAN E-COMMERCE SELLERS</div>
+      <h1>Drop raw A4.<br>Pull <span class="highlight">crisp 4×6</span><br>in 2 seconds.</h1>
+      <p class="lead">
+        Meesho, Flipkart, Amazon & Shiprocket sellers lose hours slicing labels and miss hidden RTO losses. So I built a 100% browser-based Seller OS.
+      </p>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <span class="pill dark" style="font-size:14px;">AUTO-DETECT // MEESHO</span>
+        <span class="pill orange" style="font-size:14px;">OFFLINE ENGINE • 0% UPLOAD</span>
+      </div>
+      <div class="barcode"></div>
+      <div style="display:flex; justify-content:space-between; font-family:'JetBrains Mono', monospace; font-size:18px; font-weight:700;">
+        <span>SKU: KURTI-BLK-M</span>
+        <span>QTY: 2 • COD</span>
+      </div>
+      <div class="cut-line"><span class="cut-tag">AUTO-CUT</span></div>
+      <div style="font-family:'JetBrains Mono', monospace; font-size:16px; color:#88837A;">
+        TAX INVOICE SLICED OFF — Empty A4 margin & billing copy removed automatically
+      </div>
+    </div>
+
+    <div class="foot-bar">
+      <span>MEESHO • FLIPKART • AMAZON • SHIPROCKET</span>
+      <span>SWIPE TO SEE HOW IT WORKS →</span>
+    </div>
+  </section>
+
+  <!-- ================= SLIDE 2: LABEL SLICER ================= -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand">
+        <span class="pill orange">01 // LABEL SLICER</span>
+      </div>
+      <span class="pill">02 / 05</span>
+    </div>
+
+    <div>
+      <div class="eyebrow">DAILY DISPATCH WORKFLOW</div>
+      <h2>Stop cutting A4 labels with scissors.</h2>
+      <p class="lead">Raw marketplace PDFs mix labels, tax invoices, and random SKUs. SOLSTICE turns them into print-ready stacks locally.</p>
+    </div>
+
+    <div class="stack">
+      <div class="card-sm row-item">
+        <div class="num-badge">01</div>
+        <div>
+          <div class="row-title">Dynamic Anchor-Text Cropping</div>
+          <div class="row-desc">Detects marketplace layout and cleanly slices Tax Invoices into 4×6 thermal stickers or 4-per-A4 sheets.</div>
+        </div>
+      </div>
+
+      <div class="card-sm row-item">
+        <div class="num-badge">02</div>
+        <div>
+          <div class="row-title">Courier → SKU Smart Sorting</div>
+          <div class="row-desc">Groups identical SKUs and courier bags (Valmo, Delhivery, XpressBees) to eliminate wrong-size packing errors.</div>
+        </div>
+      </div>
+
+      <div class="card-sm row-item">
+        <div class="num-badge">03</div>
+        <div>
+          <div class="row-title">Auto Page 0 Warehouse Pick-List</div>
+          <div class="row-desc">Prepends a printable summary sheet so packers pull exact stock counts before sticking labels.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card-sm">
+        <div class="kpi-label">BATCH SPEED</div>
+        <div class="kpi-val" style="color:var(--orange);">~2.1s</div>
+        <div class="kpi-sub">12 orders sliced</div>
+      </div>
+      <div class="card-sm">
+        <div class="kpi-label">FORMATS</div>
+        <div class="kpi-val">4×6 / A4</div>
+        <div class="kpi-sub">Thermal + Laser</div>
+      </div>
+      <div class="card-sm">
+        <div class="kpi-label">DATA UPLOAD</div>
+        <div class="kpi-val" style="color:var(--teal-dark);">0 KB</div>
+        <div class="kpi-sub">100% in browser</div>
+      </div>
+    </div>
+
+    <div class="foot-bar">
+      <span>SOLSTICE // THERMAL DISPATCH</span>
+      <span>NEXT: PROFIT & RTO DESK →</span>
+    </div>
+  </section>
+
+  <!-- ================= SLIDE 3: PROFIT & RTO DESK ================= -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand">
+        <span class="pill orange">02 // PROFIT & RTO DESK</span>
+      </div>
+      <span class="pill">03 / 05</span>
+    </div>
+
+    <div>
+      <div class="eyebrow">SETTLEMENT SHEET AUDITOR</div>
+      <h2>Bank payout ≠ real profit.</h2>
+      <p class="lead">Drop a marketplace settlement Excel/CSV to expose RTO bleed, loss-making SKUs, and missing claim payouts instantly.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card-sm">
+        <div class="kpi-label">TRUE NET PROFIT</div>
+        <div class="kpi-val" style="color:var(--teal-dark);">₹10,080</div>
+        <div class="kpi-sub">After COGS + Pack</div>
+      </div>
+      <div class="card-sm">
+        <div class="kpi-label">RETURN BLEED</div>
+        <div class="kpi-val" style="color:var(--orange);">-₹4,166</div>
+        <div class="kpi-sub">2 loss-making SKUs</div>
+      </div>
+      <div class="card-sm">
+        <div class="kpi-label">CLAIMABLE</div>
+        <div class="kpi-val" style="color:var(--teal-dark);">₹1,858</div>
+        <div class="kpi-sub">6 tickets flagged</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+        <span style="font-size:22px; font-weight:700;">SKU-Wise RTO Kill Switch</span>
+        <span class="pill teal" style="font-size:13px;">LIVE COGS RECALC + CA EXCEL</span>
+      </div>
+      <table class="sku-table">
+        <thead>
+          <tr>
+            <th>SKU CODE</th>
+            <th>RETURN %</th>
+            <th>NET PROFIT</th>
+            <th>ACTION</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>KURTI-BLK-M</td>
+            <td>14%</td>
+            <td style="color:var(--teal-dark);">+₹5,041</td>
+            <td><span class="badge-scale">SCALE</span></td>
+          </tr>
+          <tr>
+            <td>CASE-IP15-CLR</td>
+            <td>11%</td>
+            <td style="color:var(--teal-dark);">+₹3,420</td>
+            <td><span class="badge-scale">SCALE</span></td>
+          </tr>
+          <tr>
+            <td>JEANS-SLIM-32</td>
+            <td style="color:#B91C1C;">44%</td>
+            <td style="color:#B91C1C;">-₹1,290</td>
+            <td><span class="badge-stop">STOP / LOSS</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="foot-bar">
+      <span>SOLSTICE // CLAIM RECOVERY</span>
+      <span>NEXT: ZERO-CLOUD ARCHITECTURE →</span>
+    </div>
+  </section>
+
+  <!-- ================= SLIDE 4: ARCHITECTURE ================= -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand">
+        <span class="pill dark">03 // ZERO-CLOUD ENGINE</span>
+      </div>
+      <span class="pill">04 / 05</span>
+    </div>
+
+    <div>
+      <div class="eyebrow">PRIVACY BY ARCHITECTURE</div>
+      <h2>Seller data never leaves the browser.</h2>
+      <p class="lead">Sellers hate uploading customer addresses and profit margins to unknown servers. Every byte stays in local browser RAM.</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="card-sm">
+        <div class="eyebrow" style="margin-bottom:10px;">WHY CLIENT-SIDE?</div>
+        <div class="row-title" style="margin-bottom:12px;">Zero Server Storage</div>
+        <div class="row-desc">PDF parsing, label cropping, and Excel P&L crunching happen locally via Web Workers & JS engines—fast even on slow shop Wi-Fi.</div>
+      </div>
+
+      <div class="card-sm">
+        <div class="eyebrow" style="margin-bottom:10px; color:var(--teal-dark);">ZERO INFRA COST</div>
+        <div class="row-title" style="margin-bottom:12px;">Instant Edge Delivery</div>
+        <div class="row-desc">Hosted as static assets on Cloudflare Workers with Git CI/CD—every push goes live globally in ~30 seconds.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="kpi-label" style="margin-bottom:18px;">TECH STACK UNDER THE HOOD</div>
+      <div class="tech-wrap">
+        <span class="tech-chip">React 19</span>
+        <span class="tech-chip">Vite 8</span>
+        <span class="tech-chip">pdf-lib</span>
+        <span class="tech-chip">PDF.js Worker</span>
+        <span class="tech-chip">SheetJS (XLSX)</span>
+        <span class="tech-chip">localStorage Persistence</span>
+        <span class="tech-chip">Cloudflare Workers</span>
+      </div>
+    </div>
+
+    <div class="foot-bar">
+      <span>100% OFFLINE PROCESSING</span>
+      <span>NEXT: TRY IT LIVE →</span>
+    </div>
+  </section>
+
+  <!-- ================= SLIDE 5: CTA ================= -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none">
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="#141417" />
+          <circle cx="32" cy="30" r="13" fill="#FF4D1C" />
+          <line x1="10" y1="42" x2="54" y2="42" stroke="#FFFDF8" stroke-width="3.5" stroke-linecap="round" />
+          <line x1="18" y1="50" x2="46" y2="50" stroke="#2DD4BF" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">SOLSTICE</span>
+      </div>
+      <span class="pill orange">05 / 05</span>
+    </div>
+
+    <div>
+      <div class="eyebrow">V1.0 IS LIVE — LOOKING FOR REAL TESTERS</div>
+      <h2>Try the 1-tap demo.<br>Help me <span class="highlight">break it.</span></h2>
+      <p class="lead">
+        No signup required. Test both the 12-Order Label Slicer and 150-Order Profit/RTO Demo right in your browser.
+      </p>
+    </div>
+
+    <div class="stack">
+      <div class="url-box">solstice-seller-os.pdineshkumar295.workers.dev</div>
+
+      <div class="card">
+        <div class="row-title" style="margin-bottom:12px;">Selling on Meesho, Flipkart, Amazon, or Shiprocket?</div>
+        <div class="row-desc">
+          I'm hardening the real-world PDF cropper & settlement parser right now. Drop a comment or DM if you'd like to test it on your real dispatch files—your feedback directly shapes v1.1.
+        </div>
+      </div>
+    </div>
+
+    <div class="foot-bar">
+      <span>BUILT BY DINESHKUMAR</span>
+      <span>GITHUB: dinesh-22-kumar/Solstice-Seller-OS</span>
+    </div>
+  </section>
+
+</body>
+</html>
